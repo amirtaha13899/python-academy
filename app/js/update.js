@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var REPO = 'amirtaha13899/python-academy';
-  var CURRENT = '2.2.1';
+  var CURRENT = '2.2.2';
 
   function newer(a, b) {
     var pa = String(a).split('.').map(function (x) { return parseInt(x, 10) || 0; });

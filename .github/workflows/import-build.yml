@@ -1,0 +1,147 @@
+name: Import and Build APK
+
+on:
+  push:
+    paths:
+      - ".github/trigger.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch source bundle
+        run: |
+          curl -fsSL "https://qwjyeiyuzmqfadcowwdy.supabase.co/storage/v1/object/public/pa-import/source.zip" -o /tmp/source.zip
+          unzip -q -o /tmp/source.zip -d /tmp/src
+          cp -r /tmp/src/. .
+          rm -rf /tmp/src /tmp/source.zip
+
+      - name: Commit sources
+        run: |
+          git config user.name "import-bot"
+          git config user.email "import-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Import PYTHON ACADEMY source v2.1.1"
+          git push
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK packages
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+
+      - name: Generate Gradle build files
+        run: |
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PythonAcademy"
+          include(":app")
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+          }
+          EOF
+          mkdir -p app
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id("com.android.application")
+          }
+
+          android {
+              namespace = "com.pythonacademy.app"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.pythonacademy.app"
+                  minSdk = 23
+                  targetSdk = 34
+                  versionCode = 4
+                  versionName = "2.1.1"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled = false
+                      signingConfig = signingConfigs.debug
+                  }
+              }
+
+              sourceSets {
+                  getByName("main") {
+                      manifest.srcFile("../AndroidManifest.xml")
+                      java.srcDirs("../src")
+                      res.srcDirs("../res")
+                      assets.srcDirs("../webapp")
+                  }
+              }
+          }
+          EOF
+
+      - name: Stage web assets
+        run: rm -rf webapp && cp -r app webapp
+
+      - name: Patch manifest for Android 12+
+        run: |
+          sed -i 's/android:minSdkVersion="12"/android:minSdkVersion="23"/' AndroidManifest.xml
+          sed -i 's/android:targetSdkVersion="27"/android:targetSdkVersion="34"/' AndroidManifest.xml
+
+      - run: gradle :app:assembleDebug
+
+      - run: gradle :app:assembleRelease
+
+      - name: Rename APKs
+        run: |
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PythonAcademy-2.1.1-debug.apk
+          mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/PythonAcademy-2.1.1.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PythonAcademy-2.1.1-debug
+          path: app/build/outputs/apk/debug/PythonAcademy-2.1.1-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PythonAcademy-2.1.1
+          path: app/build/outputs/apk/release/PythonAcademy-2.1.1.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.1.1
+          name: Python Academy v2.1.1
+          files: |
+            app/build/outputs/apk/release/PythonAcademy-2.1.1.apk
+            app/build/outputs/apk/debug/PythonAcademy-2.1.1-debug.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

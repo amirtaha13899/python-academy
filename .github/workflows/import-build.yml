@@ -19,6 +19,7 @@ jobs:
         run: |
           curl -fsSL "https://qwjyeiyuzmqfadcowwdy.supabase.co/storage/v1/object/public/pa-import/source.zip" -o /tmp/source.zip
           unzip -q -o /tmp/source.zip -d /tmp/src
+          rm -rf /tmp/src/.github
           cp -r /tmp/src/. .
           rm -rf /tmp/src /tmp/source.zip
 

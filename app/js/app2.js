@@ -505,13 +505,14 @@
         '<button data-auth-tab="signup" class="' + (signup ? 'on' : '') + '">ثبت‌نام</button>' +
       '</div>' +
       '<div class="card auth-card">' +
+        '<button class="btn secondary block auth-google" id="aGoogle">' + googIcon() + '<span>ادامه با گوگل</span></button>' +
+        '<p class="auth-hint muted">صفحه ورود گوگل باز می‌شود؛ یک حساب را انتخاب کن یا ایمیل و رمز بزن.</p>' +
+        '<div class="auth-or"><span>یا با ایمیل</span></div>' +
         (signup ? '<label class="field"><span>نام نمایشی</span><input class="input" id="aName" type="text" autocomplete="name" placeholder="مثلاً امیر"></label>' : '') +
         '<label class="field"><span>ایمیل</span><input class="input" id="aEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>' +
         '<label class="field"><span>رمز عبور</span><input class="input" id="aPass" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" placeholder="حداقل ۶ کاراکتر"></label>' +
         '<div class="auth-err" id="aErr" hidden></div>' +
         '<button class="btn block" id="aSubmit" data-label="' + (signup ? 'ساخت حساب' : 'ورود') + '">' + (signup ? 'ساخت حساب' : 'ورود') + '</button>' +
-        '<div class="auth-or"><span>یا</span></div>' +
-        '<button class="btn secondary block auth-google" id="aGoogle">' + googIcon() + '<span>ادامه با گوگل</span></button>' +
       '</div>' +
       '<button class="btn ghost block" id="aGuest" style="margin-top:10px">ادامه بدون حساب (آفلاین)</button>' +
       '<p class="auth-note muted">ورود اختیاری است. همه درس‌ها، پروژه‌ها و امکانات بدون حساب هم کار می‌کنند.</p>', 'حساب من');
@@ -564,39 +565,101 @@
     };
   };
 
-  PA.views.account = function () {
-    if (!AUTH || !AUTH.enabled) return PA.views.auth();
-    if (!AUTH.signedIn()) return PA.views.auth();
-    const u = AUTH.user || {};
+  function providerName(u) {
+    const p = (u && u.app_metadata && u.app_metadata.provider) ||
+      (u && u.identities && u.identities[0] && u.identities[0].provider) || '';
+    if (p === 'google') return 'ورود با گوگل';
+    if (p === 'email') return 'ورود با ایمیل';
+    return p ? 'ورود با ' + p : 'حساب آکادمی';
+  }
+  function joinedAt(u) {
+    if (!u || !u.created_at) return '';
+    try { return new Date(u.created_at).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }); }
+    catch (e) { return ''; }
+  }
+
+  /* ---------------- profile ---------------- */
+  PA.views.profile = function () {
+    const enabled = !!(AUTH && AUTH.enabled);
+    const signed = enabled && AUTH.signedIn();
+    const u = (signed && AUTH.user) || {};
     const meta = u.user_metadata || {};
-    const name = meta.full_name || meta.name || (u.email ? u.email.split('@')[0] : 'دانشجو');
-    const av = meta.avatar_url;
+    const name = meta.full_name || meta.name || (u.email ? u.email.split('@')[0] : 'مهمان آکادمی');
+    const av = meta.avatar_url || meta.picture || '';
     const ov = PA.overall();
-    PA.render(
-      '<div class="card"><div class="row" style="gap:14px">' +
-        (av ? '<img src="' + esc(av) + '" alt="" class="avatar-img">' : '<span class="logo-mark" style="width:52px;height:52px">' + esc(name.slice(0, 2)) + '</span>') +
-        '<div style="min-width:0"><b style="font-size:15px;display:block">' + esc(name) + '</b>' +
-        '<small class="muted" style="word-break:break-all">' + esc(u.email || '') + '</small></div>' +
-        '<span class="chip teal" style="margin-right:auto">آنلاین</span></div></div>' +
-      '<div class="card"><div class="card-title"><span class="dot"></span>پیشرفت روی حساب</div>' +
-        '<div class="kv"><span>درس تکمیل‌شده</span><b>' + fa(ov.done) + ' از ' + fa(ov.total) + '</b></div>' +
-        '<div class="kv"><span>پروژه تأییدشده</span><b>' + fa(PA.projectsPassed()) + '</b></div>' +
-        '<div class="kv"><span>امتیاز تجربه</span><b>' + fa(S.getXP()) + '</b></div>' +
-        '<div class="row" style="margin-top:10px;gap:8px">' +
-          '<button class="btn sm" data-act="syncNow">همگام‌سازی الان</button>' +
-          '<button class="btn secondary sm" data-act="pullCloud">بارگیری از حساب</button>' +
-        '</div></div>' +
-      '<div class="card"><div class="card-title"><span class="dot" style="background:var(--amber)"></span>نام نمایشی</div>' +
-        '<label class="field"><span>نام</span><input class="input" id="acName" value="' + esc(name) + '"></label>' +
-        '<button class="btn secondary sm" data-act="saveName">ذخیره نام</button></div>' +
-      '<button class="btn danger block" data-act="signOut" style="margin-top:10px">خروج از حساب</button>' +
-      '<p class="auth-note muted">بدون اینترنت هم می‌توانی درس بخوانی. پیشرفت روی گوشی می‌ماند و در اولین اتصال با حساب همگام می‌شود.</p>', 'حساب من');
+    const passed = PA.projectsPassed();
+    const streak = S.getStreak();
+    const got = PA.achievements().filter(a => a.got);
+    const since = joinedAt(u);
+
+    const head =
+      '<div class="card profile-top">' +
+        '<div class="profile-av">' + (av ? '<img src="' + esc(av) + '" alt="" referrerpolicy="no-referrer">' : esc(name.slice(0, 2))) + '</div>' +
+        '<h1>' + esc(name) + '</h1>' +
+        '<div class="mail">' + (signed ? esc(u.email || '') : 'بدون حساب — حالت آفلاین') + '</div>' +
+        '<div class="profile-chips">' +
+          '<span class="chip ' + (signed ? 'teal' : 'amber') + '">' + (signed ? providerName(u) : 'مهمان') + '</span>' +
+          '<span class="chip brand">سطح ' + fa(S.level()) + '</span>' +
+          '<span class="chip">' + icon('flame') + ' ' + fa(streak.count) + ' روز پیوسته</span>' +
+          (since ? '<span class="chip">عضو از ' + since + '</span>' : '') +
+        '</div>' +
+        '<div class="profile-stats">' +
+          '<div class="ps"><b>' + fa(ov.done) + '</b><span>درس تکمیل‌شده</span></div>' +
+          '<div class="ps"><b>' + fa(passed) + '</b><span>پروژه تأییدشده</span></div>' +
+          '<div class="ps"><b>' + fa(S.getXP()) + '</b><span>امتیاز</span></div>' +
+          '<div class="ps"><b>' + fa(PA.totalMinutes()) + '</b><span>دقیقه مطالعه</span></div>' +
+          '<div class="ps"><b>' + fa(got.length) + '</b><span>دستاورد</span></div>' +
+          '<div class="ps"><b>' + fa(ov.pct) + '٪</b><span>کل مسیر</span></div>' +
+        '</div>' +
+      '</div>';
+
+    const accountCard = signed ?
+      '<div class="card"><div class="card-title"><span class="dot"></span>حساب و همگام‌سازی</div>' +
+        '<div class="set-row"><span class="ico">' + icon('user') + '</span><div class="txt"><b>نام نمایشی</b><small>در پروفایل و رتبه‌ها دیده می‌شود</small></div></div>' +
+        '<label class="field" style="margin:8px 0 0"><input class="input" id="acName" value="' + esc(name) + '" placeholder="نام تو"></label>' +
+        '<button class="btn secondary sm" data-act="saveName">ذخیره نام</button>' +
+        '<div class="set-row" style="margin-top:12px"><span class="ico">' + icon('chart') + '</span>' +
+          '<div class="txt"><b>پیشرفت روی حساب</b><small>' + fa(ov.done) + ' از ' + fa(ov.total) + ' درس · ' + fa(passed) + ' پروژه</small></div>' +
+          '<button class="btn sm" data-act="syncNow">ذخیره</button></div>' +
+        '<div class="set-row"><span class="ico">' + icon('clock') + '</span>' +
+          '<div class="txt"><b>بارگیری از حساب</b><small>پیشرفت حساب را روی این گوشی بنشان</small></div>' +
+          '<button class="btn secondary sm" data-act="pullCloud">بارگیری</button></div>' +
+      '</div>' :
+      '<div class="card"><div class="card-title"><span class="dot" style="background:var(--amber)"></span>حساب کاربری</div>' +
+        '<p style="font-size:13px">الان مهمان هستی. همه درس‌ها و پروژه‌ها کار می‌کنند و پیشرفت روی همین گوشی ذخیره می‌شود.</p>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          '<a class="btn" href="#/auth">' + icon('user') + ' ورود یا ثبت‌نام</a>' +
+          (enabled ? '' : '<span class="chip amber">سرور حساب تنظیم نشده</span>') +
+        '</div>' +
+        '<div class="callout tip" style="margin-bottom:0">با ورود، پیشرفت روی حساب ذخیره می‌شود و روی گوشی دیگر هم برمی‌گردد.</div></div>';
+
+    const extras =
+      '<div class="card"><div class="card-title"><span class="dot" style="background:var(--teal)"></span>دستاوردهای تو</div>' +
+        (got.length ? '<div class="row" style="gap:8px;flex-wrap:wrap">' + got.map(a =>
+          '<span class="chip teal">' + a.ico + ' ' + esc(a.name) + '</span>').join('') + '</div>'
+          : '<p class="muted" style="font-size:13px;margin:0">هنوز دستاوردی نداری. اولین پروژه را تأیید کن.</p>') +
+        '<a class="btn ghost block sm" href="#/achievements" style="margin-top:10px">همه دستاوردها</a></div>' +
+      '<div class="card"><div class="card-title"><span class="dot" style="background:var(--brand)"></span>میان‌برهای من</div>' +
+        '<div class="set-row"><span class="ico">' + icon('note') + '</span><div class="txt"><b>یادداشت‌ها</b><small>' + fa(S.getNotes().length) + ' یادداشت ذخیره‌شده</small></div><a class="btn ghost sm" href="#/notes">باز کردن</a></div>' +
+        '<div class="set-row"><span class="ico">' + icon('star') + '</span><div class="txt"><b>درس‌های نشان‌شده</b><small>' + fa(S.getBookmarks().length) + ' درس</small></div><a class="btn ghost sm" href="#/courses">درس‌ها</a></div>' +
+        '<div class="set-row"><span class="ico">' + icon('gear') + '</span><div class="txt"><b>تنظیمات</b><small>تم، اندازه متن، هدف روزانه</small></div><a class="btn ghost sm" href="#/settings">باز کردن</a></div>' +
+      '</div>';
+
+    const actions = signed ?
+      '<button class="btn danger block" data-act="signOut" style="margin-top:10px">خروج از حساب</button>' :
+      '<a class="btn secondary block" href="#/auth" style="margin-top:10px">ورود به حساب</a>';
+
+    PA.render(head + accountCard + extras + actions +
+      '<p class="auth-note muted">بدون اینترنت هم می‌توانی درس بخوانی. پیشرفت روی گوشی می‌ماند و در اولین اتصال با حساب همگام می‌شود.</p>', 'پروفایل');
 
     document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       const act = b.getAttribute('data-act');
+      if (!AUTH || !AUTH.enabled) return;
       if (act === 'syncNow') {
+        b.disabled = true;
         try { await AUTH.push(S.state); PA.toast('پیشرفت روی حساب ذخیره شد', 'ok'); }
-        catch (e) { PA.toast(e.message, 'bad'); }
+        catch (e) { PA.toast(e.message || 'ذخیره نشد', 'bad'); }
+        b.disabled = false;
       }
       if (act === 'pullCloud') {
         try {
@@ -605,23 +668,26 @@
           if (!confirm('پیشرفت ذخیره‌شده روی حساب روی این گوشی بارگیری شود؟')) return;
           S.restore(JSON.stringify({ data: cloud.state }));
           location.reload();
-        } catch (e) { PA.toast(e.message, 'bad'); }
+        } catch (e) { PA.toast(e.message || 'بارگیری نشد', 'bad'); }
       }
       if (act === 'saveName') {
         const v = (document.getElementById('acName').value || '').trim();
         if (!v) return PA.toast('نام خالی است', 'bad');
-        try { await AUTH.rename(v); PA.toast('نام ذخیره شد', 'ok'); PA.views.account(); }
-        catch (e) { PA.toast(e.message, 'bad'); }
+        try { await AUTH.rename(v); PA.toast('نام ذخیره شد', 'ok'); PA.views.profile(); }
+        catch (e) { PA.toast(e.message || 'ذخیره نشد', 'bad'); }
       }
       if (act === 'signOut') {
         if (!confirm('از حساب خارج شوی؟ پیشرفت روی گوشی می‌ماند.')) return;
         await AUTH.signOut();
-        PA.toast('خارج شدی', 'ok');
+        AUTH.setGuest(false);
+        PA.toast('از حساب خارج شدی', 'ok');
         PA.views.auth();
         PA.updateNav();
       }
     });
   };
+
+  PA.views.account = function () { return PA.views.profile(); };
 
   /* ---------------- settings ---------------- */
   PA.views.settings = function () {
@@ -877,7 +943,8 @@
     [/^glossary$/, () => PA.views.glossary()],
     [/^flashcards$/, () => PA.views.flashcards()],
     [/^auth$/, () => PA.views.auth()],
-    [/^account$/, () => PA.views.account()],
+    [/^account$/, () => PA.views.profile()],
+    [/^profile$/, () => PA.views.profile()],
     [/^settings$/, () => PA.views.settings()],
     [/^about$/, () => PA.views.about()]
   ];

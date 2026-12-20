@@ -46,7 +46,7 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Generate Gradle build files
+      - name: Generate Gradle build files (legacy layout)
         run: |
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -85,8 +85,17 @@ jobs:
                   applicationId = "com.pythonacademy.app"
                   minSdk = 23
                   targetSdk = 34
-                  versionCode = 4
-                  versionName = "2.1.1"
+                  versionCode = 5
+                  versionName = "2.2.0"
+              }
+
+              signingConfigs {
+                  debug {
+                      storeFile = file("../keystore/debug.keystore")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                 }
               }
 
               buildTypes {
@@ -121,27 +130,27 @@ jobs:
 
       - name: Rename APKs
         run: |
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PythonAcademy-2.1.1-debug.apk
-          mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/PythonAcademy-2.1.1.apk
+          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/PythonAcademy-2.2.0-debug.apk
+          mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/PythonAcademy-2.2.0.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PythonAcademy-2.1.1-debug
-          path: app/build/outputs/apk/debug/PythonAcademy-2.1.1-debug.apk
+          name: PythonAcademy-2.2.0-debug
+          path: app/build/outputs/apk/debug/PythonAcademy-2.2.0-debug.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PythonAcademy-2.1.1
-          path: app/build/outputs/apk/release/PythonAcademy-2.1.1.apk
+          name: PythonAcademy-2.2.0
+          path: app/build/outputs/apk/release/PythonAcademy-2.2.0.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.1
-          name: Python Academy v2.1.1
+          tag_name: v2.2.0
+          name: Python Academy v2.2.0
           files: |
-            app/build/outputs/apk/release/PythonAcademy-2.1.1.apk
-            app/build/outputs/apk/debug/PythonAcademy-2.1.1-debug.apk
+            app/build/outputs/apk/release/PythonAcademy-2.2.0.apk
+            app/build/outputs/apk/debug/PythonAcademy-2.2.0-debug.apk
           draft: false
           prerelease: false
         env:

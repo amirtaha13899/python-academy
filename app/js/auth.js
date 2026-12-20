@@ -120,11 +120,13 @@
     return true;
   }
 
-  /* ---- Google OAuth through Supabase ---- */
+  /* ---- Google OAuth through Supabase ----
+   * prompt=select_account را Supabase مستقیم به گوگل می‌فرستند، پس صفحه «انتخاب حساب»
+   * باز می‌شود و کاربر باید حسابش را از لیست انتخاب کند. */
   function googleUrl() {
     const redirect = location.origin + location.pathname;
     return BASE + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirect) +
-      '&scopes=' + encodeURIComponent('email profile');
+      '&scopes=' + encodeURIComponent('email profile') + '&prompt=select_account';
   }
 
   const A = {

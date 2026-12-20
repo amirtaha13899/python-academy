@@ -172,7 +172,7 @@
     { route: '/achievements', label: 'دستاوردها', ico: 'trophy' },
     { route: '/notes', label: 'یادداشت‌ها', ico: 'note' },
     { route: '/glossary', label: 'واژه‌نامه', ico: 'cards' },
-    { route: '/account', label: 'حساب من', ico: 'user' },
+    { route: '/profile', label: 'پروفایل', ico: 'user' },
     { route: '/settings', label: 'تنظیمات', ico: 'gear' },
     { route: '/about', label: 'درباره', ico: 'info' }
   ];
@@ -271,23 +271,58 @@
   PA.heatmap = heatmap;
 
   /* ---------------- code highlight ---------------- */
-  const PY_KW = /\b(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b/g;
+  const PY_KW = new Set(('False None True and as assert async await break class continue def del elif else except ' +
+    'finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case').split(' '));
+  const PY_BUILTIN = new Set(('print len range input int float str bool list dict set tuple sum min max abs round sorted ' +
+    'enumerate zip open type isinstance map filter super object Exception ValueError TypeError KeyError IndexError ' +
+    'ZeroDivisionError AttributeError RuntimeError FileNotFoundError __init__ __str__ __repr__ __name__ self cls').split(' '));
+  const PY_TOKEN = /(#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\b(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)\b)|(@[A-Za-z_][\w.]*)|([A-Za-z_]\w*)|([+\-*/%=<>!&|^~]+)/g;
+
+  /* هر توکن رنگ خودش را دارد: کامنت، رشته، عدد، کلمه کلیدی، تابع داخلی،
+   * نام تابع، عملگر و دکوراتور. رشته و کامنت دیگر داخل هم رنگ نمی‌شوند. */
   PA.highlight = function (code) {
-    let s = esc(code);
-    s = s.replace(/(#[^\n]*)/g, '<span class="cm">$1</span>');
-    s = s.replace(/("([^"\\]|\\.)*"|'([^'\\]|\\.)*')/g, '<span class="st">$1</span>');
-    s = s.replace(PY_KW, '<span class="kw">$1</span>');
-    s = s.replace(/\b(\d+(\.\d+)?)\b/g, '<span class="nm">$1</span>');
-    return s;
+    const src = String(code == null ? '' : code);
+    let out = '', last = 0, m;
+    PY_TOKEN.lastIndex = 0;
+    while ((m = PY_TOKEN.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      last = PY_TOKEN.lastIndex;
+      if (m[1]) out += '<span class="cm">' + esc(m[1]) + '</span>';
+      else if (m[2]) out += '<span class="st">' + esc(m[2]) + '</span>';
+      else if (m[3]) out += '<span class="nm">' + esc(m[3]) + '</span>';
+      else if (m[4]) out += '<span class="dc">' + esc(m[4]) + '</span>';
+      else if (m[5]) {
+        let cls = '';
+        if (PY_KW.has(m[5])) cls = 'kw';
+        else if (PY_BUILTIN.has(m[5])) cls = 'bi';
+        else if (src.charAt(PY_TOKEN.lastIndex) === '(') cls = 'fn';
+        out += cls ? '<span class="' + cls + '">' + esc(m[5]) + '</span>' : esc(m[5]);
+      } else if (m[6]) {
+        out += '<span class="op">' + esc(m[6]) + '</span>';
+      }
+    }
+    out += esc(src.slice(last));
+    return out;
   };
+
   PA.codeBlock = function (code, opts) {
     opts = opts || {};
     const id = 'c' + Math.random().toString(36).slice(2, 8);
-    return '<div class="code-wrap"><div class="code-actions">' +
-      '<button title="کپی" data-copy="' + id + '"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>' +
-      (opts.run !== false ? '<button title="اجرا" data-run="' + id + '"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></button>' : '') +
-      '</div><pre class="code" id="' + id + '">' + PA.highlight(code) + '</pre></div>' +
+    return '<div class="code-wrap"><div class="code-head">' +
+      '<span class="code-lang">' + icon('code') + 'Python</span>' +
+      '<div class="code-actions">' +
+      '<button title="کپی" aria-label="کپی کد" data-copy="' + id + '"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>' +
+      (opts.run !== false ? '<button title="اجرا" aria-label="اجرای کد" data-run="' + id + '"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></button>' : '') +
+      '</div></div><pre class="code" id="' + id + '">' + PA.highlight(code) + '</pre></div>' +
       '<textarea style="display:none" id="src-' + id + '">' + esc(code) + '</textarea>';
+  };
+
+  /* تصویر گرافیکی هر درس و مرحله (SVG آفلاین) */
+  PA.illusFor = function (lesson, stage) {
+    if (!window.PA_ILLUS) return '';
+    return '<div class="illus-card"><div class="illus-box">' + window.PA_ILLUS.forLesson(lesson, stage) + '</div>' +
+      '<div class="illus-cap"><b>' + esc(lesson && lesson.title || '') + '</b>' +
+      '<small>' + esc(window.PA_ILLUS.word(window.PA_ILLUS.keyFor([lesson && lesson.title, stage && stage.title].join(' ')))) + ' — تصویر آموزشی این درس</small></div></div>';
   };
 
   /* ---------------- dashboard ---------------- */
@@ -458,12 +493,13 @@
     }).join('');
 
     PA.render(
-      '<div class="card">' +
+      '<div class="card stage-hero">' +
         '<div class="row between"><span class="chip brand">مرحله ' + fa(st.n) + '</span>' + (state === 'done' ? '<span class="chip teal">تکمیل‌شده</span>' : '') + '</div>' +
         '<h1 style="font-size:20px;margin:10px 0 6px">' + esc(st.title) + '</h1>' +
         '<p class="muted" style="font-size:13.5px">' + esc(st.desc) + '</p>' +
         '<div class="row"><span class="chip">' + fa(st.lessons.length) + ' درس</span><span class="chip">' + fa(st.hours) + ' ساعت</span>' +
         '<span class="chip">' + fa(st.prereq.length ? 'پیش‌نیاز: مرحله ' + st.prereq.join('، ') : 'بدون پیش‌نیاز') + '</span></div>' +
+        (window.PA_ILLUS ? '<div class="illus-box tight">' + window.PA_ILLUS.forTitle(st.title + ' ' + st.desc) + '</div>' : '') +
       '</div>' +
       '<div class="card"><div class="card-title"><span class="dot"></span>مهارت‌های این مرحله</div>' +
         '<ul class="check-list">' + st.skills.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul></div>' +
@@ -525,6 +561,7 @@
     PA.render(
       '<div class="card"><h1 style="font-size:19px">' + esc(c.title) + '</h1>' +
         '<p class="muted" style="font-size:13.5px">' + esc(c.desc) + '</p>' +
+        (window.PA_ILLUS ? '<div class="illus-box tight">' + window.PA_ILLUS.forTitle(c.title + ' ' + c.desc) + '</div>' : '') +
         '<div class="progress"><i style="width:' + p.pct + '%"></i></div>' +
         '<div class="row between" style="margin-top:6px"><small class="muted">' + fa(p.done) + ' از ' + fa(p.total) + ' درس</small><small class="muted">' + fa(p.pct) + '٪</small></div></div>' +
       '<div class="card">' + lessons + '</div>', c.title.slice(0, 30));
@@ -600,6 +637,7 @@
         '<h1>' + esc(l.title) + '</h1>' +
         '<small class="muted">' + esc(c.title) + '</small>' +
       '</div>' +
+      PA.illusFor(l, m && m.stage) +
       '<div class="lesson-nav">' + sections.map((s, i) => '<a href="#' + s.id + '" data-scroll="' + s.id + '">' + s.label + '</a>').join('') + '</div>' +
 
       '<div class="section" id="goal"><h2>هدف آموزشی</h2><p>' + esc(l.goal) + '</p>' +

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash: DARK theme. -->
+    <color name="splash_bg">#0B1224</color>
+    <color name="splash_text">#EAF0FA</color>
+    <color name="splash_dot">#1B2743</color>
+    <color name="splash_progress">#FFC93C</color>
+    <color name="splash_progress_track">#33FFC93C</color>
+
+    <!-- Status/navigation bar tint in dark mode. -->
+    <color name="system_bar_bg">#FF0B1224</color>
+</resources>

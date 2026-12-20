@@ -1,0 +1,12 @@
+{
+  "name": "python-academy",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PYTHON ACADEMY - Persian offline-first Python learning app (Android WebView shell + static web app).",
+  "scripts": {
+    "browserless:smoke": "node scripts/browserless-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

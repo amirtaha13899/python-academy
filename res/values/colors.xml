@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#FF4F7CFF</color>
+    <color name="colorPrimaryDark">#FF0B1224</color>
+    <color name="colorAccent">#FFFFC93C</color>
+    <color name="app_window_bg">#FF0B1224</color>
+
+    <!-- Status/navigation bar tint. Light values here, night values in values-night. -->
+    <color name="system_bar_bg">#FF0B1224</color>
+
+    <!-- Splash: brand dark backdrop. -->
+    <color name="splash_bg">#0B1224</color>
+    <color name="splash_text">#EAF0FA</color>
+    <color name="splash_dot">#1B2743</color>
+    <color name="splash_progress">#FFC93C</color>
+    <color name="splash_progress_track">#33FFC93C</color>
+</resources>
